@@ -1,27 +1,42 @@
 import { useEffect, useState, useMemo } from 'react'
 import { supabase } from '../lib/supabase'
+import { getCached, fetchWithCache } from '../lib/dataCache'
 import ScholarCard from '../components/ui/ScholarCard'
 
 export default function Scholars() {
-  const [scholars, setScholars] = useState([])
-  const [loading, setLoading] = useState(true)
+  const initialCache = getCached('scholars')
+  const [scholars, setScholars] = useState(() => initialCache?.data ?? [])
+  const [loading, setLoading] = useState(() => !initialCache)
   const [search, setSearch] = useState('')
   const [selectedBatch, setSelectedBatch] = useState('all')
   const [selectedScholarship, setSelectedScholarship] = useState('all')
 
   useEffect(() => {
-    supabase
-      .from('scholars')
-      .select('*, scholarships(name)')
-      .order('spm_batch', { ascending: false })
-      .then(({ data }) => {
-        const mapped = (data || []).map(s => ({
-          ...s,
-          scholarship_name: s.scholarships?.name || s.scholarship_name || '—',
-        }))
+    let active = true
+    const cached = getCached('scholars')
+    if (cached?.isFresh) {
+      setLoading(false)
+      return
+    }
+    fetchWithCache('scholars', async () => {
+      const { data } = await supabase
+        .from('scholars')
+        .select('*, scholarships(name)')
+        .order('spm_batch', { ascending: false })
+      return (data || []).map(s => ({
+        ...s,
+        scholarship_name: s.scholarships?.name || s.scholarship_name || '—',
+      }))
+    })
+      .then((mapped) => {
+        if (!active) return
         setScholars(mapped)
         setLoading(false)
       })
+      .catch(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
   }, [])
 
   const batches = useMemo(() => {
@@ -40,8 +55,10 @@ export default function Scholars() {
         !search ||
         s.name?.toLowerCase().includes(search.toLowerCase()) ||
         s.scholarship_name?.toLowerCase().includes(search.toLowerCase()) ||
-        s.past_school?.toLowerCase().includes(search.toLowerCase())
-      const matchBatch = selectedBatch === 'all' || String(s.spm_batch) === selectedBatch
+        s.past_school?.toLowerCase().includes(search.toLowerCase()) ||
+        s.current_university?.toLowerCase().includes(search.toLowerCase()) ||
+        s.course?.toLowerCase().includes(search.toLowerCase())
+      const matchBatch = selectedBatch === 'all' || String(s.spm_batch) === selectedBatch || String(s.batch) === selectedBatch
       const matchScholarship = selectedScholarship === 'all' || s.scholarship_name === selectedScholarship
       return matchSearch && matchBatch && matchScholarship
     })
@@ -78,7 +95,10 @@ export default function Scholars() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
             <input
+              id="scholars-search"
+              name="search"
               type="text"
+              aria-label="Search scholars"
               placeholder="Search by name, scholarship, school…"
               value={search}
               onChange={e => setSearch(e.target.value)}
@@ -88,6 +108,9 @@ export default function Scholars() {
 
           {/* Batch filter */}
           <select
+            id="scholars-batch"
+            name="batch"
+            aria-label="Filter by SPM batch"
             value={selectedBatch}
             onChange={e => setSelectedBatch(e.target.value)}
             className="keris-input md:w-40"
@@ -100,6 +123,9 @@ export default function Scholars() {
 
           {/* Scholarship filter */}
           <select
+            id="scholars-scholarship"
+            name="scholarship"
+            aria-label="Filter by scholarship"
             value={selectedScholarship}
             onChange={e => setSelectedScholarship(e.target.value)}
             className="keris-input md:w-52"
@@ -121,8 +147,17 @@ export default function Scholars() {
       {/* Grid */}
       <div className="max-w-6xl mx-auto px-6">
         {loading ? (
-          <div className="flex justify-center py-20">
-            <div className="w-8 h-8 border-2 border-gold border-t-transparent rounded-full animate-spin" />
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4" aria-label="Loading scholars">
+            {Array.from({ length: 10 }).map((_, i) => (
+              <div key={i} className="glass-card overflow-hidden animate-pulse" style={{ borderRadius: 0 }}>
+                <div className="aspect-[3/4] bg-wine/30" />
+                <div className="p-4 border-t border-gold/15 space-y-2">
+                  <div className="h-4 bg-cream/10 w-3/4" />
+                  <div className="h-3 bg-gold/15 w-1/2" />
+                  <div className="h-3 bg-cream/10 w-2/3" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-20">

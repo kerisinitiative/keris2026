@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react'
 import { supabase } from '../../lib/supabase'
+import { compressImageToWebP } from '../../lib/imageUtils'
 
 export default function ImageUpload({ value, onChange, bucket, label, aspect = 'square' }) {
   const [uploading, setUploading] = useState(false)
@@ -14,12 +15,12 @@ export default function ImageUpload({ value, onChange, bucket, label, aspect = '
     setUploading(true)
     setError('')
 
-    const ext  = file.name.split('.').pop()
+    const { blob, ext, contentType } = await compressImageToWebP(file)
     const path = `${Date.now()}.${ext}`
 
     const { error: uploadError } = await supabase.storage
       .from(bucket)
-      .upload(path, file, { upsert: true })
+      .upload(path, blob, { upsert: true, cacheControl: '31536000', contentType })
 
     if (uploadError) { setError(uploadError.message); setUploading(false); return }
 

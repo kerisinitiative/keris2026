@@ -4,6 +4,7 @@ import {
   PieChart, Pie, Cell,
 } from 'recharts'
 import { supabase } from '../lib/supabase'
+import { getCached, fetchWithCache } from '../lib/dataCache'
 import ScholarshipCard from '../components/ui/ScholarshipCard'
 
 const GOLD    = '#E6A122'
@@ -13,49 +14,103 @@ const CREAM   = '#FDF6E3'
 
 const CHART_COLORS = [GOLD, CRIMSON, WINE, '#c8891c', '#a01528', '#3d1012']
 
+function normalizeStatus(val) {
+  if (!val) return ''
+  const s = val.toLowerCase().trim()
+  if (s === 'open') return 'open'
+  if (s === 'soon' || s === 'upcoming' || s === 'opening soon') return 'soon'
+  if (s === 'closed') return 'closed'
+  return s
+}
 
 export default function Scholarships() {
-  const [scholarships, setScholarships] = useState([])
-  const [loading, setLoading]           = useState(true)
+  const initialCache = getCached('scholarships')
+  const [scholarships, setScholarships] = useState(() => initialCache?.data ?? [])
+  const [loading, setLoading]           = useState(() => !initialCache)
   const [showCharts, setShowCharts]     = useState(false)
   /* Filters */
   const [search,  setSearch]  = useState('')
   const [status,  setStatus]  = useState('all')
   const [course,  setCourse]  = useState('all')
+  const [quota,   setQuota]   = useState('all')
 
   useEffect(() => {
-    supabase
-      .from('scholarships')
-      .select('*')
-      .order('name')
-      .then(({ data }) => {
-        setScholarships(data ?? [])
+    let active = true
+    const cached = getCached('scholarships')
+    if (cached?.isFresh) {
+      setLoading(false)
+      return
+    }
+    fetchWithCache('scholarships', async () => {
+      const { data } = await supabase
+        .from('scholarships')
+        .select('*')
+        .order('name')
+      return data ?? []
+    })
+      .then((data) => {
+        if (!active) return
+        setScholarships(data)
         setLoading(false)
       })
+      .catch(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
   }, [])
 
   const allCourses = useMemo(() => {
     const courses = new Set()
     scholarships.forEach(s => {
-      if (Array.isArray(s.courses_offered)) s.courses_offered.forEach(c => courses.add(c))
+      if (Array.isArray(s.courses_offered)) {
+        s.courses_offered.forEach(c => {
+          if (c && typeof c === 'string') courses.add(c.trim())
+        })
+      }
     })
     return [...courses].sort()
   }, [scholarships])
 
   const filtered = useMemo(() => {
     return scholarships.filter(s => {
-      if (search && !s.name?.toLowerCase().includes(search.toLowerCase()) &&
-          !s.about?.toLowerCase().includes(search.toLowerCase())) return false
-      if (status !== 'all' && s.status !== status) return false
-      if (course !== 'all' && !(Array.isArray(s.courses_offered) && s.courses_offered.includes(course))) return false
+      // 1. Search term match (name, about, country, courses)
+      if (search.trim()) {
+        const q = search.toLowerCase().trim()
+        const matchName = s.name?.toLowerCase().includes(q)
+        const matchAbout = s.about?.toLowerCase().includes(q)
+        const matchCountry = s.country?.toLowerCase().includes(q)
+        const matchCourses = Array.isArray(s.courses_offered) && s.courses_offered.some(c => c?.toLowerCase().includes(q))
+        if (!matchName && !matchAbout && !matchCountry && !matchCourses) return false
+      }
+
+      // 2. Status match (robust normalization)
+      if (status !== 'all') {
+        const normS = normalizeStatus(s.status)
+        const normFilter = normalizeStatus(status)
+        if (normS !== normFilter) return false
+      }
+
+      // 3. Course match
+      if (course !== 'all') {
+        if (!Array.isArray(s.courses_offered)) return false
+        const hasCourse = s.courses_offered.some(c => c?.trim().toLowerCase() === course.trim().toLowerCase())
+        if (!hasCourse) return false
+      }
+
+      // 4. Quota / Eligibility match
+      if (quota === 'bumiputera' && !s.is_bumiputera) return false
+      if (quota === 'anak_negeri' && !s.is_anak_negeri) return false
+
       return true
     })
-  }, [scholarships, search, status, course])
+  }, [scholarships, search, status, course, quota])
 
   /* Chart data */
   const statusData = useMemo(() => {
     const counts = scholarships.reduce((acc, s) => {
-      acc[s.status] = (acc[s.status] || 0) + 1
+      const norm = normalizeStatus(s.status)
+      const label = norm === 'open' ? 'Open' : norm === 'soon' ? 'Opening Soon' : 'Closed'
+      acc[label] = (acc[label] || 0) + 1
       return acc
     }, {})
     return Object.entries(counts).map(([name, value]) => ({ name, value }))
@@ -117,7 +172,10 @@ export default function Scholarships() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
               </svg>
               <input
+                id="scholarships-search"
+                name="search"
                 type="text"
+                aria-label="Search scholarships"
                 placeholder="Search scholarships…"
                 value={search}
                 onChange={e => setSearch(e.target.value)}
@@ -125,14 +183,20 @@ export default function Scholarships() {
               />
             </div>
             {/* Status */}
-            <select value={status} onChange={e => setStatus(e.target.value)} className="keris-input md:w-40">
+            <select id="scholarships-status" name="status" aria-label="Filter by application status" value={status} onChange={e => setStatus(e.target.value)} className="keris-input md:w-36">
               <option value="all">All Status</option>
               <option value="open">Open</option>
               <option value="soon">Opening Soon</option>
               <option value="closed">Closed</option>
             </select>
+            {/* Eligibility / Quota */}
+            <select id="scholarships-quota" name="quota" aria-label="Filter by eligibility" value={quota} onChange={e => setQuota(e.target.value)} className="keris-input md:w-44">
+              <option value="all">All Eligibility</option>
+              <option value="bumiputera">Bumiputera Only</option>
+              <option value="anak_negeri">Anak Negeri Kelantan</option>
+            </select>
             {/* Course */}
-            <select value={course} onChange={e => setCourse(e.target.value)} className="keris-input md:w-52">
+            <select id="scholarships-course" name="course" aria-label="Filter by course" value={course} onChange={e => setCourse(e.target.value)} className="keris-input md:w-48">
               <option value="all">All Courses</option>
               {allCourses.map(c => <option key={c} value={c}>{c}</option>)}
             </select>
@@ -153,6 +217,7 @@ export default function Scholarships() {
         <p className="text-cream/25 text-xs font-times mt-2">
           {filtered.length} of {scholarships.length} scholarships
           {status !== 'all' && ` · ${status}`}
+          {quota !== 'all' && ` · ${quota === 'bumiputera' ? 'Bumiputera' : 'Anak Negeri'}`}
           {course !== 'all' && ` · ${course}`}
         </p>
       </div>
@@ -216,14 +281,27 @@ export default function Scholarships() {
       {/* Scholarship grid */}
       <div className="max-w-6xl mx-auto px-6">
         {loading ? (
-          <div className="flex justify-center py-20">
-            <div className="w-8 h-8 border-2 border-gold border-t-transparent rounded-full animate-spin" />
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5" aria-label="Loading scholarships">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="glass-card overflow-hidden animate-pulse" style={{ borderRadius: 0, borderLeft: '3px solid #E6A122' }}>
+                <div className="h-32 bg-wine/30" />
+                <div className="p-6 space-y-3">
+                  <div className="h-5 bg-cream/10 w-3/4" />
+                  <div className="h-3 bg-cream/10 w-full" />
+                  <div className="h-3 bg-cream/10 w-2/3" />
+                  <div className="flex gap-2 pt-2">
+                    <div className="h-5 bg-gold/15 w-16" />
+                    <div className="h-5 bg-gold/15 w-20" />
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-20">
             <p className="text-cream/30 font-times text-lg mb-4">No scholarships match your filters.</p>
             <button
-              onClick={() => { setSearch(''); setStatus('all'); setCourse('all') }}
+              onClick={() => { setSearch(''); setStatus('all'); setCourse('all'); setQuota('all') }}
               className="text-gold/60 hover:text-gold text-sm font-spartan uppercase tracking-wide transition-colors"
               style={{ fontFamily: "'League Spartan', sans-serif" }}
             >

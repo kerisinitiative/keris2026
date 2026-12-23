@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { getCached, fetchWithCache, findInCachedList } from '../lib/dataCache'
 import ImageCarousel from '../components/ui/ImageCarousel'
 
 function formatDate(dateStr) {
@@ -11,19 +12,45 @@ function formatDate(dateStr) {
 
 export default function NewsDetail() {
   const { id } = useParams()
-  const [entry,   setEntry]   = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [entry,   setEntry]   = useState(() => getCached(`news_entries:${id}`)?.data ?? findInCachedList('news_entries', id))
+  const [loading, setLoading] = useState(() => !(getCached(`news_entries:${id}`)?.data ?? findInCachedList('news_entries', id)))
 
   useEffect(() => {
-    supabase
-      .from('news_entries')
-      .select('*')
-      .eq('id', id)
-      .single()
-      .then(({ data }) => {
+    let active = true
+    const cachedDetail = getCached(`news_entries:${id}`)
+    const cachedFromList = findInCachedList('news_entries', id)
+
+    if (cachedDetail?.data) {
+      setEntry(cachedDetail.data)
+      setLoading(false)
+      if (cachedDetail.isFresh) return
+    } else if (cachedFromList) {
+      setEntry(cachedFromList)
+      setLoading(false)
+      return
+    } else {
+      setEntry(null)
+      setLoading(true)
+    }
+
+    fetchWithCache(`news_entries:${id}`, async () => {
+      const { data } = await supabase
+        .from('news_entries')
+        .select('*')
+        .eq('id', id)
+        .single()
+      return data ?? null
+    })
+      .then((data) => {
+        if (!active) return
         setEntry(data)
         setLoading(false)
       })
+      .catch(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => { active = false }
   }, [id])
 
   if (loading) return (
@@ -67,7 +94,7 @@ export default function NewsDetail() {
             <div className="flex items-center gap-3 mb-3">
               {/* KERIS avatar */}
               <div className="w-10 h-10 flex items-center justify-center bg-gold/10 border border-gold/30 shrink-0">
-                <img src="/logo.PNG" alt="KERIS" className="w-7 h-7 object-contain" />
+                <img src="/logo.webp" alt="KERIS" width="28" height="28" decoding="async" className="w-7 h-7 object-contain" />
               </div>
               <div>
                 <p className="text-cream/90 text-sm font-700" style={{ fontFamily: "'League Spartan', sans-serif", fontWeight: 700 }}>

@@ -1,24 +1,49 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { getCached, fetchWithCache, findInCachedList } from '../lib/dataCache'
 
 export default function ScholarDetail() {
   const { id } = useParams()
-  const [scholar, setScholar] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [scholar, setScholar] = useState(() => getCached(`scholars:${id}`)?.data ?? findInCachedList('scholars', id))
+  const [loading, setLoading] = useState(() => !(getCached(`scholars:${id}`)?.data ?? findInCachedList('scholars', id)))
 
   useEffect(() => {
-    supabase
-      .from('scholars')
-      .select('*, scholarships(name)')
-      .eq('id', id)
-      .single()
-      .then(({ data }) => {
-        if (data) {
-          setScholar({ ...data, scholarship_name: data.scholarships?.name || '—' })
-        }
+    let active = true
+    const cachedDetail = getCached(`scholars:${id}`)
+    const cachedFromList = findInCachedList('scholars', id)
+
+    if (cachedDetail?.data) {
+      setScholar(cachedDetail.data)
+      setLoading(false)
+      if (cachedDetail.isFresh) return
+    } else if (cachedFromList) {
+      setScholar(cachedFromList)
+      setLoading(false)
+      return
+    } else {
+      setScholar(null)
+      setLoading(true)
+    }
+
+    fetchWithCache(`scholars:${id}`, async () => {
+      const { data } = await supabase
+        .from('scholars')
+        .select('*, scholarships(name)')
+        .eq('id', id)
+        .single()
+      return data ? { ...data, scholarship_name: data.scholarships?.name || '—' } : null
+    })
+      .then((mapped) => {
+        if (!active) return
+        setScholar(mapped)
         setLoading(false)
       })
+      .catch(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => { active = false }
   }, [id])
 
   if (loading) return (
@@ -60,6 +85,7 @@ export default function ScholarDetail() {
                 <img
                   src={scholar.photo_url}
                   alt={scholar.name}
+                  decoding="async"
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -129,9 +155,37 @@ export default function ScholarDetail() {
           {scholar.scholarship_name && scholar.scholarship_name !== '—' && (
             <Fact label="Scholarship" value={scholar.scholarship_name} />
           )}
+          {scholar.batch && <Fact label="KERIS Batch" value={`Batch ${scholar.batch}`} />}
           {scholar.spm_batch && <Fact label="SPM Batch" value={String(scholar.spm_batch)} />}
           {scholar.past_school && <Fact label="Past School" value={scholar.past_school} />}
         </div>
+
+        {/* Scholar Vlog / Journey Video */}
+        {scholar.vlog_url && (
+          <div className="p-6 bg-gradient-to-r from-maroon/60 via-wine/50 to-maroon/60 border border-gold/30">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <p className="text-xs text-gold font-spartan uppercase tracking-widest mb-1" style={{ fontFamily: "'League Spartan', sans-serif" }}>
+                  Scholar Journey & Vlog
+                </p>
+                <h3 className="text-xl font-800 text-cream" style={{ fontFamily: "'League Spartan', sans-serif", fontWeight: 800 }}>
+                  Watch {scholar.name?.split(' ')[0]}'s Experience
+                </h3>
+                <p className="text-cream/50 font-times text-sm mt-0.5">
+                  Discover firsthand tips, university preparation, and campus life.
+                </p>
+              </div>
+              <a
+                href={scholar.vlog_url.startsWith('http') ? scholar.vlog_url : `https://${scholar.vlog_url}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-primary inline-flex items-center gap-2 shrink-0 self-start sm:self-center"
+              >
+                <span>▶</span> Watch Vlog
+              </a>
+            </div>
+          </div>
+        )}
 
         {/* About / Bio */}
         {scholar.about && (

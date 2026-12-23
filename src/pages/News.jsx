@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { getCached, fetchWithCache } from '../lib/dataCache'
 import ImageCarousel from '../components/ui/ImageCarousel'
 
 const CATEGORIES = ['All', 'Event', 'Update', 'Announcement']
@@ -13,19 +14,34 @@ function formatDate(dateStr) {
 }
 
 export default function News() {
-  const [entries, setEntries]     = useState([])
-  const [loading, setLoading]     = useState(true)
+  const initialCache = getCached('news_entries')
+  const [entries, setEntries]     = useState(() => initialCache?.data ?? [])
+  const [loading, setLoading]     = useState(() => !initialCache)
   const [filter, setFilter]       = useState('All')
 
   useEffect(() => {
-    supabase
-      .from('news_entries')
-      .select('*')
-      .order('date', { ascending: false })
-      .then(({ data }) => {
-        setEntries(data || [])
+    let active = true
+    const cached = getCached('news_entries')
+    if (cached?.isFresh) {
+      setLoading(false)
+      return
+    }
+    fetchWithCache('news_entries', async () => {
+      const { data } = await supabase
+        .from('news_entries')
+        .select('*')
+        .order('date', { ascending: false })
+      return data || []
+    })
+      .then((data) => {
+        if (!active) return
+        setEntries(data)
         setLoading(false)
       })
+      .catch(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
   }, [])
 
   const filtered = filter === 'All'
@@ -77,8 +93,18 @@ export default function News() {
       {/* Cards grid */}
       <div className="max-w-5xl mx-auto px-6">
         {loading ? (
-          <div className="flex justify-center py-20">
-            <div className="w-8 h-8 border-2 border-gold border-t-transparent rounded-full animate-spin" />
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6" aria-label="Loading news">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="glass-card overflow-hidden animate-pulse" style={{ borderRadius: 0 }}>
+                <div className="h-48 bg-wine/30" />
+                <div className="p-6 space-y-3">
+                  <div className="h-4 bg-gold/15 w-20" />
+                  <div className="h-5 bg-cream/10 w-5/6" />
+                  <div className="h-3 bg-cream/10 w-full" />
+                  <div className="h-3 bg-cream/10 w-3/4" />
+                </div>
+              </div>
+            ))}
           </div>
         ) : filtered.length === 0 ? (
           <p className="text-center text-cream/30 font-times py-20">No entries found.</p>

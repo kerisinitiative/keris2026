@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { compressImageToWebP } from '../../lib/imageUtils'
+import { invalidateCache } from '../../lib/dataCache'
 
 const CATEGORIES = ['Event', 'Update', 'Announcement']
 
@@ -49,12 +51,12 @@ export default function EditNews() {
     setUploading(true)
     setUploadErr('')
 
-    const ext  = file.name.split('.').pop()
+    const { blob, ext, contentType } = await compressImageToWebP(file, { maxWidth: 1200, maxHeight: 1200 })
     const path = `${Date.now()}.${ext}`
 
     const { error: uploadError } = await supabase.storage
       .from('news-images')
-      .upload(path, file, { upsert: true })
+      .upload(path, blob, { upsert: true, cacheControl: '31536000', contentType })
 
     if (uploadError) { setUploadErr(uploadError.message); setUploading(false); return }
 
@@ -87,6 +89,7 @@ export default function EditNews() {
       : await supabase.from('news_entries').update(payload).eq('id', editing)
 
     if (e) { setError(e.message); setSaving(false); return }
+    invalidateCache('news_entries')
     setSaving(false)
     setEditing(null)
     load()
@@ -94,7 +97,10 @@ export default function EditNews() {
 
   const handleDelete = async (id, title) => {
     if (!window.confirm(`Delete "${title}"? This cannot be undone.`)) return
-    await supabase.from('news_entries').delete().eq('id', id)
+    setError('')
+    const { error: e } = await supabase.from('news_entries').delete().eq('id', id)
+    if (e) { setError(e.message); return }
+    invalidateCache('news_entries')
     load()
   }
 
@@ -118,6 +124,11 @@ export default function EditNews() {
           </div>
           <button onClick={openNew} className="btn-primary">+ Add Entry</button>
         </div>
+
+        {/* Delete / standalone error banner */}
+        {!editing && error && (
+          <div className="mb-6 p-3 bg-crimson/20 border border-crimson/30 text-sm text-red-300 font-times">{error}</div>
+        )}
 
         {/* Inline form */}
         {editing && (
