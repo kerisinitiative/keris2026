@@ -58,22 +58,17 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Tools & Admin */}
+          {/* Tools & Resources */}
           <div>
             <h2
               className="text-gold text-xs font-700 tracking-widest uppercase mb-4"
               style={{ fontFamily: "'League Spartan', sans-serif", fontWeight: 700 }}
             >
-              Resources & Admin
+              Resources
             </h2>
             <ul className="space-y-2">
               <li><Link to="/resume" className="text-cream/70 hover:text-gold text-sm transition-colors font-times">Resume Template</Link></li>
               <li><Link to="/essay"  className="text-cream/70 hover:text-gold text-sm transition-colors font-times">Essay Repository</Link></li>
-              <li className="pt-2">
-                <Link to="/admin" className="text-gold/80 hover:text-gold text-xs font-spartan uppercase tracking-wider transition-colors inline-flex items-center gap-1.5">
-                  <span>⚙</span> Admin Portal →
-                </Link>
-              </li>
             </ul>
           </div>
         </div>
