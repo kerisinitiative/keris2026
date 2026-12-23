@@ -6,6 +6,17 @@ const STATUS_CLASSES = {
   soon:   'badge-soon',
 }
 
+function getStatusInfo(status) {
+  const s = (status || '').toLowerCase().trim()
+  if (s === 'open') {
+    return { label: 'Open', className: 'badge-open' }
+  }
+  if (s === 'soon' || s === 'upcoming' || s === 'opening soon') {
+    return { label: 'Opening Soon', className: 'badge-soon' }
+  }
+  return { label: 'Closed', className: 'badge-closed' }
+}
+
 function getLocationLabel(country) {
   if (!country) return null
   const countries = country.split(', ').map(c => c.trim())
@@ -17,7 +28,7 @@ function getLocationLabel(country) {
 }
 
 export default function ScholarshipCard({ scholarship }) {
-  const statusClass = STATUS_CLASSES[scholarship.status] || 'badge-closed'
+  const { label: statusLabel, className: statusClass } = getStatusInfo(scholarship.status)
   const locationLabel = getLocationLabel(scholarship.country)
 
   return (
@@ -46,7 +57,7 @@ export default function ScholarshipCard({ scholarship }) {
             {scholarship.name}
           </h3>
           <span className={`status-badge ${statusClass} shrink-0`}>
-            {scholarship.status}
+            {statusLabel}
           </span>
         </div>
 
@@ -69,6 +80,22 @@ export default function ScholarshipCard({ scholarship }) {
             </div>
           )}
         </div>
+
+        {/* Eligibility badges */}
+        {(scholarship.is_bumiputera || scholarship.is_anak_negeri) && (
+          <div className="flex flex-wrap gap-2 mb-3">
+            {scholarship.is_bumiputera && (
+              <span className="text-[11px] bg-gold/15 text-gold px-2 py-0.5 border border-gold/30 font-spartan uppercase tracking-wide" style={{ fontFamily: "'League Spartan', sans-serif" }}>
+                Bumiputera
+              </span>
+            )}
+            {scholarship.is_anak_negeri && (
+              <span className="text-[11px] bg-crimson/25 text-cream px-2 py-0.5 border border-crimson/40 font-spartan uppercase tracking-wide" style={{ fontFamily: "'League Spartan', sans-serif" }}>
+                Anak Negeri
+              </span>
+            )}
+          </div>
+        )}
 
         {/* Tags */}
         <div className="flex flex-wrap gap-2 mb-4">

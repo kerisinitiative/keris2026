@@ -40,8 +40,10 @@ export default function Scholars() {
         !search ||
         s.name?.toLowerCase().includes(search.toLowerCase()) ||
         s.scholarship_name?.toLowerCase().includes(search.toLowerCase()) ||
-        s.past_school?.toLowerCase().includes(search.toLowerCase())
-      const matchBatch = selectedBatch === 'all' || String(s.spm_batch) === selectedBatch
+        s.past_school?.toLowerCase().includes(search.toLowerCase()) ||
+        s.current_university?.toLowerCase().includes(search.toLowerCase()) ||
+        s.course?.toLowerCase().includes(search.toLowerCase())
+      const matchBatch = selectedBatch === 'all' || String(s.spm_batch) === selectedBatch || String(s.batch) === selectedBatch
       const matchScholarship = selectedScholarship === 'all' || s.scholarship_name === selectedScholarship
       return matchSearch && matchBatch && matchScholarship
     })
@@ -78,7 +80,10 @@ export default function Scholars() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
             </svg>
             <input
+              id="scholars-search"
+              name="search"
               type="text"
+              aria-label="Search scholars"
               placeholder="Search by name, scholarship, school…"
               value={search}
               onChange={e => setSearch(e.target.value)}
@@ -88,6 +93,9 @@ export default function Scholars() {
 
           {/* Batch filter */}
           <select
+            id="scholars-batch"
+            name="batch"
+            aria-label="Filter by SPM batch"
             value={selectedBatch}
             onChange={e => setSelectedBatch(e.target.value)}
             className="keris-input md:w-40"
@@ -100,6 +108,9 @@ export default function Scholars() {
 
           {/* Scholarship filter */}
           <select
+            id="scholars-scholarship"
+            name="scholarship"
+            aria-label="Filter by scholarship"
             value={selectedScholarship}
             onChange={e => setSelectedScholarship(e.target.value)}
             className="keris-input md:w-52"
