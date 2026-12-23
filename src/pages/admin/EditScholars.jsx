@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { invalidateCache } from '../../lib/dataCache'
 import ImageUpload from '../../components/ui/ImageUpload'
 
 const EMPTY = {
@@ -65,6 +66,7 @@ export default function EditScholars() {
       const { error: e } = await supabase.from('scholars').update(payload).eq('id', editing)
       if (e) { setError(e.message); setSaving(false); return }
     }
+    invalidateCache('scholars')
     setSaving(false)
     setEditing(null)
     load()
@@ -75,6 +77,7 @@ export default function EditScholars() {
     setError('')
     const { error: e } = await supabase.from('scholars').delete().eq('id', id)
     if (e) { setError(e.message); return }
+    invalidateCache('scholars')
     load()
   }
 

@@ -1,10 +1,5 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-
-const STATUS_CLASSES = {
-  open:   'badge-open',
-  closed: 'badge-closed',
-  soon:   'badge-soon',
-}
 
 function getStatusInfo(status) {
   const s = (status || '').toLowerCase().trim()
@@ -28,13 +23,14 @@ function getLocationLabel(country) {
 }
 
 export default function ScholarshipCard({ scholarship }) {
+  const [imgLoaded, setImgLoaded] = useState(false)
   const { label: statusLabel, className: statusClass } = getStatusInfo(scholarship.status)
   const locationLabel = getLocationLabel(scholarship.country)
 
   return (
     <Link
       to={`/scholarships/${scholarship.id}`}
-      className="card-glow glass-card overflow-hidden block"
+      className="card-glow glass-card overflow-hidden block cv-auto"
       style={{ borderRadius: 0, borderLeft: '3px solid #E6A122' }}
     >
       {/* Logo / banner */}
@@ -43,7 +39,12 @@ export default function ScholarshipCard({ scholarship }) {
           <img
             src={scholarship.logo_url}
             alt={scholarship.name}
-            className="w-full h-full object-cover opacity-80"
+            loading="lazy"
+            decoding="async"
+            onLoad={() => setImgLoaded(true)}
+            className={`w-full h-full object-cover transition-opacity duration-300 ${
+              imgLoaded ? 'opacity-80' : 'opacity-0'
+            }`}
           />
         </div>
       )}

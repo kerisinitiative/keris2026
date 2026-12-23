@@ -69,6 +69,12 @@ h1, h2, h3, h4, h5, h6,
   animation: fadeIn 0.4s ease forwards;
 }
 
+/* ─── Content visibility for long grids ─── */
+.cv-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
+}
+
 /* ─── Gold shimmer on headings ─── */
 @keyframes shimmer {
   0%   { background-position: -200% center; }

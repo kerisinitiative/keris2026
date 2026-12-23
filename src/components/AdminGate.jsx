@@ -6,25 +6,16 @@ export default function AdminGate({ children }) {
     user,
     profile,
     loading: authLoading,
-    signInWithPasscode,
     signInWithPassword,
     signOut,
     isAdmin,
   } = useAuthStore()
 
-  const [tab, setTab] = useState('passcode') // 'passcode' | 'email'
-  
-  // Passcode state
-  const [passcode, setPasscode] = useState('')
-  const [passcodeError, setPasscodeError] = useState('')
-
-  // Supabase Auth state
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [emailError, setEmailError] = useState('')
 
-  // If initial auth check is in flight
   if (authLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -33,10 +24,8 @@ export default function AdminGate({ children }) {
     )
   }
 
-  // Verified admin
   if (isAdmin()) return children
 
-  // Logged-in user who is NOT an admin
   if (user && !isAdmin()) {
     return (
       <div className="min-h-screen flex items-center justify-center px-6 py-20">
@@ -59,16 +48,6 @@ export default function AdminGate({ children }) {
         </div>
       </div>
     )
-  }
-
-  const handlePasscodeSubmit = (e) => {
-    e.preventDefault()
-    setPasscodeError('')
-    const ok = signInWithPasscode(passcode)
-    if (!ok) {
-      setPasscodeError('Incorrect passcode. Check your VITE_ADMIN_PASSWORD in .env.')
-      setPasscode('')
-    }
   }
 
   const handleEmailSubmit = async (e) => {
@@ -98,119 +77,61 @@ export default function AdminGate({ children }) {
             Protected
           </span>
         </div>
-        <p className="text-cream/50 font-times text-sm mb-6">
-          Access restricted to KERIS administrators verified in public.users.
+        <p className="text-cream/65 font-times text-sm mb-6">
+          Sign in with your KERIS administrator account.
         </p>
 
-        {/* Tab switchers */}
-        <div className="flex border-b border-cream/10 mb-6">
+        <form onSubmit={handleEmailSubmit} className="flex flex-col gap-4">
+          <div>
+            <label htmlFor="admin-email" className="block text-cream/75 text-xs font-spartan uppercase tracking-wider mb-1.5">
+              Admin Email
+            </label>
+            <input
+              id="admin-email"
+              name="email"
+              type="email"
+              autoComplete="username"
+              spellCheck={false}
+              enterKeyHint="next"
+              value={email}
+              onChange={e => { setEmail(e.target.value); setEmailError('') }}
+              placeholder="admin@example.com"
+              required
+              autoFocus
+              className="keris-input"
+            />
+          </div>
+          <div>
+            <label htmlFor="admin-password" className="block text-cream/75 text-xs font-spartan uppercase tracking-wider mb-1.5">
+              Password
+            </label>
+            <input
+              id="admin-password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              enterKeyHint="done"
+              value={password}
+              onChange={e => { setPassword(e.target.value); setEmailError('') }}
+              placeholder="••••••••"
+              required
+              className="keris-input"
+            />
+          </div>
+          {emailError && (
+            <p className="text-red-400 text-xs font-times -mt-1">{emailError}</p>
+          )}
           <button
-            type="button"
-            onClick={() => { setTab('passcode'); setPasscodeError(''); setEmailError('') }}
-            className={`pb-2.5 px-3 text-xs uppercase tracking-wider font-spartan transition-colors ${
-              tab === 'passcode'
-                ? 'text-gold border-b-2 border-gold font-700'
-                : 'text-cream/50 hover:text-cream font-500'
-            }`}
+            type="submit"
+            disabled={loading}
+            className="btn-primary justify-center mt-2 disabled:opacity-50"
           >
-            Passphrase
+            {loading ? 'Verifying role…' : 'Sign In'}
           </button>
-          <button
-            type="button"
-            onClick={() => { setTab('email'); setPasscodeError(''); setEmailError('') }}
-            className={`pb-2.5 px-3 text-xs uppercase tracking-wider font-spartan transition-colors ${
-              tab === 'email'
-                ? 'text-gold border-b-2 border-gold font-700'
-                : 'text-cream/50 hover:text-cream font-500'
-            }`}
-          >
-            Supabase Account
-          </button>
-        </div>
-
-        {tab === 'passcode' ? (
-          <form onSubmit={handlePasscodeSubmit} className="flex flex-col gap-4">
-            <div>
-              <label htmlFor="admin-passphrase" className="block text-cream/75 text-xs font-spartan uppercase tracking-wider mb-1.5">
-                Admin Passphrase
-              </label>
-              <input
-                id="admin-passphrase"
-                name="passphrase"
-                type="password"
-                autoComplete="current-password"
-                enterKeyHint="done"
-                required
-                value={passcode}
-                onChange={e => { setPasscode(e.target.value); setPasscodeError('') }}
-                placeholder="Configured in .env"
-                autoFocus
-                className="keris-input"
-              />
-            </div>
-            {passcodeError && (
-              <p className="text-red-400 text-xs font-times -mt-1">{passcodeError}</p>
-            )}
-            <button type="submit" className="btn-primary justify-center mt-2">
-              Unlock Dashboard
-            </button>
-            <p className="text-cream/65 text-xs font-times text-center mt-2">
-              Set in your <code className="text-gold/80">.env</code> as <code className="text-gold/80">VITE_ADMIN_PASSWORD</code>
-            </p>
-          </form>
-        ) : (
-          <form onSubmit={handleEmailSubmit} className="flex flex-col gap-4">
-            <div>
-              <label htmlFor="admin-email" className="block text-cream/75 text-xs font-spartan uppercase tracking-wider mb-1.5">
-                Admin Email
-              </label>
-              <input
-                id="admin-email"
-                name="email"
-                type="email"
-                autoComplete="username"
-                spellCheck={false}
-                enterKeyHint="next"
-                value={email}
-                onChange={e => { setEmail(e.target.value); setEmailError('') }}
-                placeholder="admin@example.com"
-                required
-                autoFocus
-                className="keris-input"
-              />
-            </div>
-            <div>
-              <label htmlFor="admin-password" className="block text-cream/75 text-xs font-spartan uppercase tracking-wider mb-1.5">
-                Password
-              </label>
-              <input
-                id="admin-password"
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                enterKeyHint="done"
-                value={password}
-                onChange={e => { setPassword(e.target.value); setEmailError('') }}
-                placeholder="••••••••"
-                required
-                className="keris-input"
-              />
-            </div>
-            {emailError && (
-              <p className="text-red-400 text-xs font-times -mt-1">{emailError}</p>
-            )}
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-primary justify-center mt-2 disabled:opacity-50"
-            >
-              {loading ? 'Verifying role…' : 'Sign In with Supabase'}
-            </button>
-            <p className="text-cream/65 text-xs font-times text-center mt-2">
-              Verifies <code className="text-gold/80">role = 'admin'</code> from the <code className="text-gold/80">public.users</code> table.
-            </p>
-          </form>
-        )}
+          <p className="text-cream/65 text-xs font-times text-center mt-2">
+            Verifies <code className="text-gold/80">role = 'admin'</code> from the <code className="text-gold/80">public.users</code> table.
+          </p>
+        </form>
       </div>
     </div>
   )

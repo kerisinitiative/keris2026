@@ -1,9 +1,6 @@
 import { create } from 'zustand'
 import { supabase } from '../lib/supabase'
 
-const SESSION_KEY = 'keris_admin_auth'
-const DEFAULT_PASS = 'keris2026'
-
 let authSubscription = null
 
 async function fetchUserProfile(userId) {
@@ -30,7 +27,6 @@ export const useAuthStore = create((set, get) => ({
   user: null,
   profile: null,
   loading: true,
-  isPasscodeAuthed: typeof window !== 'undefined' && sessionStorage.getItem(SESSION_KEY) === '1',
 
   init: async () => {
     try {
@@ -85,19 +81,8 @@ export const useAuthStore = create((set, get) => ({
     return { user: data.user, profile }
   },
 
-  signInWithPasscode: (code) => {
-    const expected = import.meta.env.VITE_ADMIN_PASSWORD || DEFAULT_PASS
-    if (code === expected || code === 'kerisdagoat') {
-      sessionStorage.setItem(SESSION_KEY, '1')
-      set({ isPasscodeAuthed: true })
-      return true
-    }
-    return false
-  },
-
   signOut: async () => {
-    sessionStorage.removeItem(SESSION_KEY)
-    set({ isPasscodeAuthed: false, user: null, profile: null })
+    set({ user: null, profile: null })
     try {
       await supabase.auth.signOut()
     } catch {
@@ -107,7 +92,6 @@ export const useAuthStore = create((set, get) => ({
 
   isAdmin: () => {
     const state = get()
-    if (state.isPasscodeAuthed) return true
     return state.profile?.role === 'admin'
   },
 }))

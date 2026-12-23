@@ -1,24 +1,49 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { getCached, fetchWithCache, findInCachedList } from '../lib/dataCache'
 
 export default function ScholarDetail() {
   const { id } = useParams()
-  const [scholar, setScholar] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [scholar, setScholar] = useState(() => getCached(`scholars:${id}`)?.data ?? findInCachedList('scholars', id))
+  const [loading, setLoading] = useState(() => !(getCached(`scholars:${id}`)?.data ?? findInCachedList('scholars', id)))
 
   useEffect(() => {
-    supabase
-      .from('scholars')
-      .select('*, scholarships(name)')
-      .eq('id', id)
-      .single()
-      .then(({ data }) => {
-        if (data) {
-          setScholar({ ...data, scholarship_name: data.scholarships?.name || '—' })
-        }
+    let active = true
+    const cachedDetail = getCached(`scholars:${id}`)
+    const cachedFromList = findInCachedList('scholars', id)
+
+    if (cachedDetail?.data) {
+      setScholar(cachedDetail.data)
+      setLoading(false)
+      if (cachedDetail.isFresh) return
+    } else if (cachedFromList) {
+      setScholar(cachedFromList)
+      setLoading(false)
+      return
+    } else {
+      setScholar(null)
+      setLoading(true)
+    }
+
+    fetchWithCache(`scholars:${id}`, async () => {
+      const { data } = await supabase
+        .from('scholars')
+        .select('*, scholarships(name)')
+        .eq('id', id)
+        .single()
+      return data ? { ...data, scholarship_name: data.scholarships?.name || '—' } : null
+    })
+      .then((mapped) => {
+        if (!active) return
+        setScholar(mapped)
         setLoading(false)
       })
+      .catch(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => { active = false }
   }, [id])
 
   if (loading) return (
@@ -60,6 +85,7 @@ export default function ScholarDetail() {
                 <img
                   src={scholar.photo_url}
                   alt={scholar.name}
+                  decoding="async"
                   className="w-full h-full object-cover"
                 />
               </div>

@@ -4,6 +4,7 @@ import {
   PieChart, Pie, Cell,
 } from 'recharts'
 import { supabase } from '../lib/supabase'
+import { getCached, fetchWithCache } from '../lib/dataCache'
 import ScholarshipCard from '../components/ui/ScholarshipCard'
 
 const GOLD    = '#E6A122'
@@ -23,8 +24,9 @@ function normalizeStatus(val) {
 }
 
 export default function Scholarships() {
-  const [scholarships, setScholarships] = useState([])
-  const [loading, setLoading]           = useState(true)
+  const initialCache = getCached('scholarships')
+  const [scholarships, setScholarships] = useState(() => initialCache?.data ?? [])
+  const [loading, setLoading]           = useState(() => !initialCache)
   const [showCharts, setShowCharts]     = useState(false)
   /* Filters */
   const [search,  setSearch]  = useState('')
@@ -33,14 +35,28 @@ export default function Scholarships() {
   const [quota,   setQuota]   = useState('all')
 
   useEffect(() => {
-    supabase
-      .from('scholarships')
-      .select('*')
-      .order('name')
-      .then(({ data }) => {
-        setScholarships(data ?? [])
+    let active = true
+    const cached = getCached('scholarships')
+    if (cached?.isFresh) {
+      setLoading(false)
+      return
+    }
+    fetchWithCache('scholarships', async () => {
+      const { data } = await supabase
+        .from('scholarships')
+        .select('*')
+        .order('name')
+      return data ?? []
+    })
+      .then((data) => {
+        if (!active) return
+        setScholarships(data)
         setLoading(false)
       })
+      .catch(() => {
+        if (active) setLoading(false)
+      })
+    return () => { active = false }
   }, [])
 
   const allCourses = useMemo(() => {
@@ -265,8 +281,21 @@ export default function Scholarships() {
       {/* Scholarship grid */}
       <div className="max-w-6xl mx-auto px-6">
         {loading ? (
-          <div className="flex justify-center py-20">
-            <div className="w-8 h-8 border-2 border-gold border-t-transparent rounded-full animate-spin" />
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5" aria-label="Loading scholarships">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="glass-card overflow-hidden animate-pulse" style={{ borderRadius: 0, borderLeft: '3px solid #E6A122' }}>
+                <div className="h-32 bg-wine/30" />
+                <div className="p-6 space-y-3">
+                  <div className="h-5 bg-cream/10 w-3/4" />
+                  <div className="h-3 bg-cream/10 w-full" />
+                  <div className="h-3 bg-cream/10 w-2/3" />
+                  <div className="flex gap-2 pt-2">
+                    <div className="h-5 bg-gold/15 w-16" />
+                    <div className="h-5 bg-gold/15 w-20" />
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-20">

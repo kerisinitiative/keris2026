@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
+import { invalidateCache } from '../../lib/dataCache'
 import ImageUpload from '../../components/ui/ImageUpload'
 
 const EMPTY = {
@@ -56,6 +57,7 @@ export default function EditHistory() {
       : await supabase.from('history_entries').update(payload).eq('id', editing)
 
     if (e) { setError(e.message); setSaving(false); return }
+    invalidateCache('history_entries')
     setSaving(false)
     setEditing(null)
     load()
@@ -66,6 +68,7 @@ export default function EditHistory() {
     setError('')
     const { error: e } = await supabase.from('history_entries').delete().eq('id', id)
     if (e) { setError(e.message); return }
+    invalidateCache('history_entries')
     load()
   }
 

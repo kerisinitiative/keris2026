@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { invalidateCache } from '../../lib/dataCache'
 import ImageUpload from '../../components/ui/ImageUpload'
 
 const DEPARTMENTS = [
@@ -67,6 +68,7 @@ export default function EditCommittee() {
       ? await supabase.from('committee').insert(payload)
       : await supabase.from('committee').update(payload).eq('id', editing)
     if (e) { setError(e.message); setSaving(false); return }
+    invalidateCache('committee')
     setSaving(false)
     setEditing(null)
     load()
@@ -77,6 +79,7 @@ export default function EditCommittee() {
     setError('')
     const { error: e } = await supabase.from('committee').delete().eq('id', id)
     if (e) { setError(e.message); return }
+    invalidateCache('committee')
     load()
   }
 

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 
 export default function ScholarCard({ scholar }) {
   const [imgError, setImgError] = useState(false)
+  const [imgLoaded, setImgLoaded] = useState(false)
 
   const initials = scholar.name
     ?.split(' ')
@@ -13,7 +14,7 @@ export default function ScholarCard({ scholar }) {
   return (
     <Link
       to={`/scholars/${scholar.id}`}
-      className="card-glow glass-card group overflow-hidden block"
+      className="card-glow glass-card group overflow-hidden block cv-auto"
       style={{ borderRadius: 0 }}
     >
       {/* Photo */}
@@ -22,8 +23,13 @@ export default function ScholarCard({ scholar }) {
           <img
             src={scholar.photo_url}
             alt={scholar.name}
+            loading="lazy"
+            decoding="async"
+            onLoad={() => setImgLoaded(true)}
             onError={() => setImgError(true)}
-            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            className={`w-full h-full object-cover transition-all duration-500 group-hover:scale-105 ${
+              imgLoaded ? 'opacity-100' : 'opacity-0'
+            }`}
           />
         ) : (
           <div className="w-full h-full flex items-center justify-center">

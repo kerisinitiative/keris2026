@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-
-const STATUS_CLASSES = { open: 'badge-open', closed: 'badge-closed', soon: 'badge-soon' }
+import { getCached, fetchWithCache, findInCachedList } from '../lib/dataCache'
 
 function getStatusInfo(status) {
   const s = (status || '').toLowerCase().trim()
@@ -13,19 +12,45 @@ function getStatusInfo(status) {
 
 export default function ScholarshipDetail() {
   const { id } = useParams()
-  const [scholarship, setScholarship] = useState(null)
-  const [loading, setLoading]         = useState(true)
+  const [scholarship, setScholarship] = useState(() => getCached(`scholarships:${id}`)?.data ?? findInCachedList('scholarships', id))
+  const [loading, setLoading]         = useState(() => !(getCached(`scholarships:${id}`)?.data ?? findInCachedList('scholarships', id)))
 
   useEffect(() => {
-    supabase
-      .from('scholarships')
-      .select('*')
-      .eq('id', id)
-      .single()
-      .then(({ data }) => {
+    let active = true
+    const cachedDetail = getCached(`scholarships:${id}`)
+    const cachedFromList = findInCachedList('scholarships', id)
+
+    if (cachedDetail?.data) {
+      setScholarship(cachedDetail.data)
+      setLoading(false)
+      if (cachedDetail.isFresh) return
+    } else if (cachedFromList) {
+      setScholarship(cachedFromList)
+      setLoading(false)
+      return
+    } else {
+      setScholarship(null)
+      setLoading(true)
+    }
+
+    fetchWithCache(`scholarships:${id}`, async () => {
+      const { data } = await supabase
+        .from('scholarships')
+        .select('*')
+        .eq('id', id)
+        .single()
+      return data ?? null
+    })
+      .then((data) => {
+        if (!active) return
         setScholarship(data)
         setLoading(false)
       })
+      .catch(() => {
+        if (active) setLoading(false)
+      })
+
+    return () => { active = false }
   }, [id])
 
   if (loading) return (
@@ -152,7 +177,7 @@ export default function ScholarshipDetail() {
         {/* Apply */}
         {scholarship.application_url && (
           <div className="pt-2">
-            {scholarship.status !== 'closed' ? (
+            {statusLabel !== 'Closed' ? (
               <a
                 href={scholarship.application_url.startsWith('http') ? scholarship.application_url : `https://${scholarship.application_url}`}
                 target="_blank"

@@ -6,16 +6,16 @@ import Footer from './components/layout/Footer'
 import AdminGate from './components/AdminGate'
 import RouteMeta from './components/RouteMeta'
 
-import Landing from './pages/Landing'
-import News from './pages/News'
-import NewsDetail from './pages/NewsDetail'
-import Scholars from './pages/Scholars'
-import Scholarships from './pages/Scholarships'
-import Resume from './pages/Resume'
-import Essay from './pages/Essay'
-import ScholarshipDetail from './pages/ScholarshipDetail'
-import ScholarDetail from './pages/ScholarDetail'
-import NotFound from './pages/NotFound'
+const Landing           = lazy(() => import('./pages/Landing'))
+const News              = lazy(() => import('./pages/News'))
+const NewsDetail        = lazy(() => import('./pages/NewsDetail'))
+const Scholars          = lazy(() => import('./pages/Scholars'))
+const Scholarships      = lazy(() => import('./pages/Scholarships'))
+const Resume            = lazy(() => import('./pages/Resume'))
+const Essay             = lazy(() => import('./pages/Essay'))
+const ScholarshipDetail = lazy(() => import('./pages/ScholarshipDetail'))
+const ScholarDetail     = lazy(() => import('./pages/ScholarDetail'))
+const NotFound          = lazy(() => import('./pages/NotFound'))
 
 const AdminDashboard   = lazy(() => import('./pages/admin/AdminDashboard'))
 const EditScholars     = lazy(() => import('./pages/admin/EditScholars'))

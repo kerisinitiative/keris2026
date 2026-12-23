@@ -5,16 +5,18 @@ export default function ImageCarousel({ images = [], heightClass = 'h-48' }) {
 
   if (!images || images.length === 0) return null
 
+  const safeIdx = idx < images.length ? idx : 0
+
   const prev = (e) => {
     e.preventDefault()
     e.stopPropagation()
-    setIdx(i => (i - 1 + images.length) % images.length)
+    setIdx(i => ((i < images.length ? i : 0) - 1 + images.length) % images.length)
   }
 
   const next = (e) => {
     e.preventDefault()
     e.stopPropagation()
-    setIdx(i => (i + 1) % images.length)
+    setIdx(i => ((i < images.length ? i : 0) + 1) % images.length)
   }
 
   const goTo = (e, i) => {
@@ -26,8 +28,10 @@ export default function ImageCarousel({ images = [], heightClass = 'h-48' }) {
   return (
     <div className="relative overflow-hidden select-none bg-black">
       <img
-        src={images[idx]}
+        src={images[safeIdx]}
         alt=""
+        loading="lazy"
+        decoding="async"
         className={`w-full ${heightClass} object-cover transition-opacity duration-200`}
       />
 
@@ -55,7 +59,7 @@ export default function ImageCarousel({ images = [], heightClass = 'h-48' }) {
 
           {/* Counter */}
           <div className="absolute top-2 right-2 bg-black/60 text-white text-xs px-2 py-0.5 font-spartan" style={{ fontFamily: "'League Spartan', sans-serif" }}>
-            {idx + 1} / {images.length}
+            {safeIdx + 1} / {images.length}
           </div>
 
           {/* Dots */}
@@ -64,7 +68,7 @@ export default function ImageCarousel({ images = [], heightClass = 'h-48' }) {
               <button
                 key={i}
                 onClick={(e) => goTo(e, i)}
-                className={`w-1.5 h-1.5 rounded-full transition-all ${i === idx ? 'bg-white scale-125' : 'bg-white/40'}`}
+                className={`w-1.5 h-1.5 rounded-full transition-all ${i === safeIdx ? 'bg-white scale-125' : 'bg-white/40'}`}
                 aria-label={`Go to image ${i + 1}`}
               />
             ))}

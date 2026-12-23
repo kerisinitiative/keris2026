@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { getCached, fetchWithCache } from '../lib/dataCache'
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, LineChart, Line, Legend } from 'recharts'
 
 const IMPACT_DATA = [
@@ -96,6 +97,8 @@ function DirCard({ member, size = 'sm', isManaging = false }) {
           <img
             src={member.photo_url}
             alt={member.name}
+            loading="lazy"
+            decoding="async"
             className={`w-full h-full object-contain ${
               isManaging ? 'managing-director-cutout-glow' : 'director-cutout-glow'
             }`}
@@ -132,6 +135,8 @@ function MemberCard({ member, size = 'sm' }) {
           <img
             src={member.photo_url}
             alt={member.name}
+            loading="lazy"
+            decoding="async"
             className="w-full h-full object-contain member-cutout-glow"
           />
         ) : (
@@ -157,16 +162,36 @@ function MemberCard({ member, size = 'sm' }) {
 }
 
 export default function Landing() {
-  const [committee, setCommittee] = useState([])
-  const [history, setHistory]     = useState([])
+  const [committee, setCommittee] = useState(() => getCached('committee')?.data ?? [])
+  const [history, setHistory]     = useState(() => getCached('history_entries')?.data ?? [])
   const [activeDept, setActiveDept] = useState(DEPARTMENTS[0])
 
   useEffect(() => {
-    supabase.from('committee').select('*').order('created_at', { ascending: true })
-      .then(({ data }) => data && setCommittee(data))
+    let active = true
+    const cachedCommittee = getCached('committee')
+    const cachedHistory = getCached('history_entries')
 
-    supabase.from('history_entries').select('*').order('year', { ascending: true })
-      .then(({ data }) => data && setHistory(data))
+    const tasks = []
+    if (!cachedCommittee?.isFresh) {
+      tasks.push(
+        fetchWithCache('committee', async () => {
+          const { data } = await supabase.from('committee').select('*').order('created_at', { ascending: true })
+          return data ?? []
+        }).then((data) => { if (active) setCommittee(data) })
+          .catch(() => {})
+      )
+    }
+    if (!cachedHistory?.isFresh) {
+      tasks.push(
+        fetchWithCache('history_entries', async () => {
+          const { data } = await supabase.from('history_entries').select('*').order('year', { ascending: true })
+          return data ?? []
+        }).then((data) => { if (active) setHistory(data) })
+          .catch(() => {})
+      )
+    }
+    Promise.all(tasks)
+    return () => { active = false }
   }, [])
 
   const committeeYear = useMemo(() => {
@@ -213,6 +238,7 @@ return (
             src="/hero-bg.webp"
             alt=""
             fetchpriority="high"
+            decoding="async"
             className="w-full h-full object-cover"
           />
           {/* Dark overlay so text stays readable */}
@@ -300,6 +326,8 @@ return (
             <img
               src="/reallogo.webp"
               alt="KERIS Logo"
+              loading="lazy"
+              decoding="async"
               className="w-96 md:w-full object-contain drop-shadow-2xl"
             />
           </div>
@@ -533,6 +561,8 @@ return (
                         <img
                           src={item.image_url}
                           alt={item.title}
+                          loading="lazy"
+                          decoding="async"
                           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
                       </div>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { invalidateCache } from '../../lib/dataCache'
 import ImageUpload from '../../components/ui/ImageUpload'
 
 /* ── Preset courses grouped by category ─────────────────────────── */
@@ -173,6 +174,7 @@ export default function EditScholarships() {
       const { error: e } = await supabase.from('scholarships').update(payload).eq('id', editing)
       if (e) { setError(e.message); setSaving(false); return }
     }
+    invalidateCache('scholarships')
     setSaving(false)
     setEditing(null)
     load()
@@ -180,12 +182,18 @@ export default function EditScholarships() {
 
   const handleDelete = async (id, name) => {
     if (!window.confirm(`Delete scholarship "${name}"? This cannot be undone.`)) return
-    await supabase.from('scholarships').delete().eq('id', id)
+    setError('')
+    const { error: e } = await supabase.from('scholarships').delete().eq('id', id)
+    if (e) { setError(e.message); return }
+    invalidateCache('scholarships')
     load()
   }
 
   const quickStatus = async (id, status) => {
-    await supabase.from('scholarships').update({ status }).eq('id', id)
+    setError('')
+    const { error: e } = await supabase.from('scholarships').update({ status }).eq('id', id)
+    if (e) { setError(e.message); return }
+    invalidateCache('scholarships')
     setScholarships(prev => prev.map(s => s.id === id ? { ...s, status } : s))
   }
 
@@ -210,6 +218,11 @@ export default function EditScholarships() {
           </div>
           <button onClick={openNew} className="btn-primary">+ Add Scholarship</button>
         </div>
+
+        {/* Standalone error banner */}
+        {!editing && error && (
+          <div className="mb-6 p-3 bg-crimson/20 border border-crimson/30 text-sm text-red-300 font-times">{error}</div>
+        )}
 
         {/* Inline form */}
         {editing && (
