@@ -65,12 +65,7 @@ Open `http://localhost:5173`. To load live or sandbox data, copy `.env.example` 
 ```env
 VITE_SUPABASE_URL=https://your-sandbox-project.supabase.co
 VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
-# Optional: custom admin passphrase for local testing
-VITE_ADMIN_PASSWORD=keris2026
 ```
-
-> [!NOTE]
-> `src/lib/supabase.js` supports `VITE_SUPABASE_PUBLISHABLE_KEY` with an automatic fallback to `VITE_SUPABASE_ANON_KEY`.
 
 ### Optional: Local Supabase Sandbox Setup
 
@@ -87,6 +82,12 @@ VITE_ADMIN_PASSWORD=keris2026
    npm run seed
    ```
 
+4. *(Optional, for testing `/admin` locally)* Create an admin user in your **sandbox** Supabase Dashboard → **Authentication → Users → Add user** (check **Auto Confirm User**), then promote it in the **SQL Editor**:
+
+   ```sql
+   UPDATE public.users SET role = 'admin' WHERE email = 'your-admin@example.com';
+   ```
+
 ---
 
 ## Features
@@ -94,7 +95,8 @@ VITE_ADMIN_PASSWORD=keris2026
 - **Scholarship Hub (`/scholarships`)**: Filter by application status (`Open`, `Opening Soon`, `Closed`), eligibility (`Bumiputera`, `Anak Negeri Kelantan`), course, and keyword, plus interactive Recharts analytics.
 - **Scholars Directory (`/scholars`)**: Searchable alumni/scholar profiles with KERIS & SPM batch filtering, university/course details, and vlog journey links.
 - **Resources & News (`/resume`, `/essay`, `/news`)**: Standardized resume templates, curated essay repository, and announcements feed.
-- **Protected Admin Portal (`/admin`)**: CRUD dashboards for scholars, scholarships, committee members, news, and timeline milestones (`/admin/history`), with live record counts and Supabase Auth role verification.
+- **Protected Admin Portal (`/admin`)**: CRUD dashboards for scholars, scholarships, committee members, news, and timeline milestones (`/admin/history`), with live record counts, automatic client-side WebP upload compression (`src/lib/imageUtils.js`, 1-year cache control), and strict Supabase Auth + `private.is_admin()` RLS (`public.users` `role = 'admin'`).
+- **Performance & Security**: SWR data caching with `sessionStorage` and in-flight deduplication (`src/lib/dataCache.js`), `React.lazy` route code-splitting, aspect-ratio skeleton loaders, `content-visibility: auto`, WebP assets, and HTTP security/cache headers in `vercel.json`.
 - **Technical SEO & Accessibility**: Dynamic per-route `<title>`, description, canonical URL, and `noindex` on `/admin*`, `robots.txt`, `sitemap.xml`, Open Graph/Twitter tags, `Organization` JSON-LD, WebP assets, WCAG AA contrast, and semantic form labels.
 
 ---
@@ -129,7 +131,7 @@ VITE_ADMIN_PASSWORD=keris2026
 | Backend / DB | Supabase (PostgreSQL, Auth, Storage) |
 | State & Charts | Zustand, Recharts |
 | PDF Export | `html2pdf.js` |
-| CI & Hosting | GitHub Actions (`.github/workflows/ci.yml`), Vercel (`vercel.json` SPA rewrites) |
+| CI & Hosting | GitHub Actions (`.github/workflows/ci.yml`), Vercel (`vercel.json` SPA rewrites, security & cache headers) |
 
 ---
 
@@ -149,7 +151,7 @@ VITE_ADMIN_PASSWORD=keris2026
 Contributors push to **`dev`** (auto-checked by GitHub Actions CI and previewed on Vercel). Releases promote to **`main`** via Pull Request, which auto-deploys to **`https://www.kerismy.com`**.
 
 - See [`WORKFLOW.md`](WORKFLOW.md) for the beginner-friendly VS Code guide, `dev → main` release steps, and GitHub branch protection setup.
-- Production deploys use `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (or `VITE_SUPABASE_ANON_KEY`) on Vercel, with `vercel.json` rewriting all client routes to `index.html`.
+- Production deploys use `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` on Vercel, with `vercel.json` handling SPA rewrites, security headers (`nosniff`, `DENY`, `Referrer-Policy`, `Permissions-Policy`), and `Cache-Control` rules.
 
 ---
 
