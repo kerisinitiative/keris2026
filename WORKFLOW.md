@@ -137,7 +137,7 @@ Merging into `main` **immediately deploys to live production** (`https://www.ker
 3. Fill out the automatic PR checklist (`.github/pull_request_template.md`):
    - Confirm the **GitHub Actions `build` check** is green (confirms `npm run build` passes and `.env` is not tracked).
    - Open the **Vercel Preview URL** (`keris2026-*-kerismy.vercel.app`) and smoke-test the changed pages.
-   - **Database check (if schema/RLS changed):** Confirm only **incremental SQL** (`ALTER` / `CREATE POLICY`) was applied to live Supabase (`kufhvuyquujdilosafug`). **Never** run `DROP TABLE` from `supabase/schema.sql` on production.
+   - **Database check (if schema/RLS changed):** Confirm only **incremental SQL** (`ALTER` / `CREATE POLICY`) was applied to the live production Supabase project. **Never** run `DROP TABLE` from `supabase/schema.sql` on production.
 4. Click **Merge pull request** to deploy to `https://www.kerismy.com`.
 5. After merging, sync `dev` so it includes `main`'s merge commit:
 

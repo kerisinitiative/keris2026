@@ -75,7 +75,7 @@ VITE_ADMIN_PASSWORD=keris2026
 ### Optional: Local Supabase Sandbox Setup
 
 > [!WARNING]
-> `supabase/schema.sql` is intended **only for fresh local/sandbox Supabase projects**. **Never** run it against the live production database (`kufhvuyquujdilosafug`), which holds live scholar and committee data. Apply only incremental `ALTER` / `CREATE POLICY` migrations in production.
+> `supabase/schema.sql` is intended **only for fresh local/sandbox Supabase projects**. **Never** run it against the live production Supabase project, which holds live scholar and committee data. Apply only incremental `ALTER` / `CREATE POLICY` migrations in production.
 
 1. Open your **sandbox** Supabase Dashboard → **SQL Editor** → **New query**.
 2. Paste and run [`supabase/schema.sql`](supabase/schema.sql) to create:
